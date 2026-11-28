@@ -1,0 +1,666 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>家賃相場チェッカー</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --bg: #f4f6f5;
+        --surface: #ffffff;
+        --surface-2: #eef2f0;
+        --ink: #16211d;
+        --ink-2: #4c5a54;
+        --ink-3: #7d8b85;
+        --line: #d9e0dc;
+        --accent: #0e6b4f;
+        --accent-soft: #e0efe8;
+        --accent-ink: #0a4d38;
+        --accent2: #b85c1e;
+        --accent2-soft: #faeee3;
+        --accent2-ink: #8a3f10;
+        --warn: #b4551f;
+        --warn-soft: #fbeee4;
+        --good: #0e6b4f;
+        --bar: #9db8ad;
+        --bar-active: #0e6b4f;
+        --bar2: #d99a68;
+        --bar2-active: #b85c1e;
+        --shadow: 0 1px 2px rgba(22, 33, 29, .06), 0 8px 24px rgba(22, 33, 29, .06);
+        --radius: 14px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #101614;
+          --surface: #1a211e;
+          --surface-2: #222b27;
+          --ink: #e8efec;
+          --ink-2: #a9bab2;
+          --ink-3: #77867f;
+          --line: #2e3a35;
+          --accent: #3fbf97;
+          --accent-soft: #173028;
+          --accent-ink: #7fd8bb;
+          --accent2: #eda26a;
+          --accent2-soft: #33241a;
+          --accent2-ink: #f2bc8d;
+          --warn: #e8935c;
+          --warn-soft: #33231a;
+          --good: #3fbf97;
+          --bar: #46655a;
+          --bar-active: #3fbf97;
+          --bar2: #8a5a38;
+          --bar2-active: #eda26a;
+          --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.25);
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+        line-height: 1.6;
+        font-size: 15px;
+      }
+      .num { font-family: "IBM Plex Mono", "Noto Sans JP", monospace; font-variant-numeric: tabular-nums; }
+      main { max-width: 760px; margin: 0 auto; padding: 20px 16px 56px; }
+      section { margin-top: 28px; }
+      h2 {
+        font-size: 17px; font-weight: 700; margin: 0 0 4px;
+        display: flex; align-items: center; gap: 8px;
+      }
+      h2 .step {
+        flex: none; width: 24px; height: 24px; border-radius: 50%;
+        background: var(--accent); color: #fff;
+        font-size: 13px; font-weight: 700;
+        display: inline-flex; align-items: center; justify-content: center;
+      }
+      @media (prefers-color-scheme: dark) { h2 .step { color: #0b1512; } }
+      .sub { color: var(--ink-2); font-size: 13px; margin: 0 0 14px 32px; }
+      .card {
+        background: var(--surface); border: 1px solid var(--line);
+        border-radius: var(--radius); box-shadow: var(--shadow);
+        padding: 18px;
+      }
+      label.field { display: block; font-size: 13px; font-weight: 700; color: var(--ink-2); margin-bottom: 6px; }
+      select, input[type="number"] {
+        width: 100%; min-height: 48px; padding: 10px 12px;
+        font: inherit; font-size: 16px; color: var(--ink);
+        background: var(--surface); border: 1.5px solid var(--line); border-radius: 10px;
+        appearance: none; -webkit-appearance: none;
+      }
+      select {
+        background-image: linear-gradient(45deg, transparent 50%, var(--ink-2) 50%), linear-gradient(135deg, var(--ink-2) 50%, transparent 50%);
+        background-position: calc(100% - 20px) 50%, calc(100% - 14px) 50%;
+        background-size: 6px 6px; background-repeat: no-repeat;
+        padding-right: 36px;
+      }
+      select:focus, input[type="number"]:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+      .station-meta { margin-top: 8px; font-size: 13px; color: var(--ink-3); }
+      .source-note { margin-top: 4px; font-size: 13px; font-weight: 700; color: var(--warn); }
+      .source-note:empty { display: none; }
+
+      /* ソース切替 */
+      .seg { display: flex; border: 1.5px solid var(--line); border-radius: 10px; overflow: hidden; }
+      .seg button {
+        flex: 1 1 0; min-height: 46px; padding: 8px 4px;
+        background: var(--surface); border: 0; font: inherit;
+        font-size: 13.5px; font-weight: 700; color: var(--ink-2); cursor: pointer;
+      }
+      .seg button + button { border-left: 1.5px solid var(--line); }
+      .seg button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+      @media (prefers-color-scheme: dark) { .seg button[aria-pressed="true"] { color: #0b1512; } }
+      .seg button:disabled { opacity: .35; cursor: default; }
+      .seg .src-sub { display: block; font-size: 10.5px; font-weight: 400; opacity: .8; }
+      .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; font-size: 12px; color: var(--ink-2); }
+      .legend .sw { display: inline-block; width: 14px; height: 9px; border-radius: 3px; margin-right: 5px; vertical-align: middle; }
+      .legend .sw.l { background: var(--bar-active); }
+      .legend .sw.n { background: var(--bar2-active); }
+
+      .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+      .chip {
+        min-height: 40px; padding: 8px 16px; border-radius: 999px;
+        border: 1.5px solid var(--line); background: var(--surface);
+        color: var(--ink); font: inherit; font-size: 15px; font-weight: 700;
+        cursor: pointer;
+      }
+      .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+      @media (prefers-color-scheme: dark) { .chip[aria-pressed="true"] { color: #0b1512; } }
+      .chip .nodata { font-weight: 400; font-size: 11px; opacity: .75; }
+
+      .headline {
+        margin-top: 18px; background: var(--accent-soft);
+        border-radius: 12px; padding: 18px; text-align: center;
+      }
+      .headline.nsrc { background: var(--accent2-soft); }
+      .headline .where { font-size: 14px; font-weight: 700; color: var(--accent-ink); }
+      .headline.nsrc .where { color: var(--accent2-ink); }
+      .headline .price { font-size: 44px; font-weight: 900; line-height: 1.15; letter-spacing: -.01em; }
+      .headline .price small { font-size: 18px; font-weight: 700; }
+      .headline .per { font-size: 13px; color: var(--ink-2); }
+      .headline .nodata-msg { font-size: 20px; font-weight: 700; color: var(--ink-2); padding: 10px 0; }
+      .headline .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+      @media (max-width: 420px) { .headline .duo { grid-template-columns: 1fr; } }
+      .headline .cell { background: var(--surface); border-radius: 10px; padding: 12px 8px; }
+      .headline .cell .src-name { font-size: 12px; font-weight: 700; }
+      .headline .cell.l .src-name { color: var(--accent-ink); }
+      .headline .cell.n .src-name { color: var(--accent2-ink); }
+      .headline .cell .price { font-size: 32px; }
+      .headline .cell .nodata-msg { font-size: 16px; padding: 6px 0; }
+
+      .bars { margin-top: 20px; display: grid; gap: 10px; }
+      .bar-row { display: grid; grid-template-columns: 48px 1fr 100px; align-items: center; gap: 10px; }
+      .bar-row .rt { font-weight: 700; font-size: 14px; }
+      .bar-row .track { height: 18px; background: var(--surface-2); border-radius: 5px; overflow: hidden; }
+      .bar-row .fill { height: 100%; background: var(--bar); border-radius: 5px; min-width: 3px; }
+      .bar-row.active .fill { background: var(--bar-active); }
+      .bar-row.active .rt, .bar-row.active .val { color: var(--accent-ink); }
+      .bar-row.nsrc.active .fill { background: var(--bar2-active); }
+      .bar-row.nsrc.active .rt, .bar-row.nsrc.active .val { color: var(--accent2-ink); }
+      .bar-row .val { text-align: right; font-size: 14px; font-weight: 600; white-space: nowrap; }
+      .bar-row .val small { font-size: 11px; color: var(--ink-3); font-weight: 400; }
+      .bar-row.nodata .val { color: var(--ink-3); font-weight: 400; font-size: 11.5px; white-space: nowrap; }
+
+      /* 比較モードの2本バー */
+      .bar-group { padding: 8px 10px; border-radius: 10px; cursor: pointer; }
+      .bar-group.active { background: var(--surface-2); }
+      .bar-group .rt { font-weight: 700; font-size: 14px; margin-bottom: 5px; }
+      .bar-group.active .rt { color: var(--accent-ink); }
+      .bar-line { display: grid; grid-template-columns: 62px 1fr 92px; align-items: center; gap: 8px; margin-top: 4px; }
+      .bar-line .src-tag { font-size: 11px; font-weight: 700; white-space: nowrap; }
+      .bar-line.l .src-tag { color: var(--accent-ink); }
+      .bar-line.n .src-tag { color: var(--accent2-ink); }
+      .bar-line .track { height: 13px; background: var(--surface-2); border-radius: 4px; overflow: hidden; }
+      .bar-group.active .bar-line .track { background: var(--surface); }
+      .bar-line .fill { height: 100%; border-radius: 4px; min-width: 3px; display: block; }
+      .bar-line.l .fill { background: var(--bar-active); }
+      .bar-line.n .fill { background: var(--bar2-active); }
+      .bar-line .val { text-align: right; font-size: 13px; font-weight: 600; white-space: nowrap; }
+      .bar-line .val small { font-size: 10.5px; color: var(--ink-3); font-weight: 400; }
+      .bar-line.nodata .val { color: var(--ink-3); font-weight: 400; font-size: 11px; }
+
+      .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+      @media (max-width: 420px) { .grid2 { grid-template-columns: 1fr; } }
+      .input-wrap { position: relative; }
+      .input-wrap .unit { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--ink-3); font-size: 13px; pointer-events: none; }
+      .input-wrap input { padding-right: 44px; }
+      .results { margin-top: 16px; display: grid; gap: 10px; }
+      .result {
+        display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+        background: var(--surface-2); border-radius: 10px; padding: 12px 14px;
+      }
+      .result .k { font-size: 13px; font-weight: 700; color: var(--ink-2); }
+      .result .v { font-size: 26px; font-weight: 900; white-space: nowrap; }
+      .result .v small { font-size: 14px; font-weight: 700; }
+      .result .v.up { color: var(--good); }
+      .result .v.down { color: var(--warn); }
+      .result-note { font-size: 12.5px; color: var(--ink-2); margin: 0; }
+      .empty-msg { color: var(--ink-3); font-size: 13.5px; margin: 14px 0 0; }
+
+      .props { display: grid; gap: 10px; }
+      .prop {
+        width: 100%; text-align: left; cursor: pointer;
+        background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+        box-shadow: var(--shadow); padding: 14px 16px; font: inherit; color: var(--ink);
+        min-height: 44px;
+      }
+      .prop:active { background: var(--accent-soft); }
+      .prop .name { font-weight: 700; font-size: 15.5px; }
+      .prop .meta { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 4px; font-size: 13px; color: var(--ink-2); }
+      .prop .meta b { color: var(--ink); font-weight: 700; }
+      .prop .note { margin-top: 4px; font-size: 12.5px; color: var(--ink-3); }
+      .prop .tag {
+        display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 8px;
+        border-radius: 999px; background: var(--surface-2); color: var(--ink-2);
+      }
+      .prop .tag.warn { background: var(--warn-soft); color: var(--warn); }
+      .filled-flash { animation: flash 1.2s ease; }
+      @keyframes flash { 0% { background: var(--accent-soft); } 100% { background: var(--surface); } }
+      @media (prefers-reduced-motion: reduce) { .filled-flash { animation: none; } }
+
+      .notice {
+        margin-top: 32px; background: var(--surface); border: 1px solid var(--line);
+        border-radius: var(--radius); padding: 14px 16px;
+        font-size: 12.5px; color: var(--ink-2);
+      }
+      .notice b { color: var(--ink); }
+      .src { margin-top: 8px; font-size: 12px; color: var(--ink-3); }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section style="margin-top:4px">
+        <h2><span class="step">1</span>地点と間取りを選ぶ</h2>
+        <p class="sub">事前に収集した24地点・2ソースの相場データから表示します（2026年11月21日取得）。</p>
+        <div class="card">
+          <label class="field" for="station">地点（駅・エリア）</label>
+          <select id="station"></select>
+          <p class="station-meta" id="stationMeta"></p>
+          <p class="source-note" id="sourceNote"></p>
+
+          <label class="field" style="margin-top:16px">情報ソース</label>
+          <div class="seg" id="sourceSeg" role="group" aria-label="情報ソース">
+            <button type="button" data-src="L">LIFULL HOME'S<span class="src-sub">推計値</span></button>
+            <button type="button" data-src="N">ニフティ不動産<span class="src-sub">募集物件の平均</span></button>
+            <button type="button" data-src="both">両方で比較<span class="src-sub">2本のバーで表示</span></button>
+          </div>
+          <div class="legend" id="legend" hidden>
+            <span><span class="sw l"></span>LIFULL HOME'S</span>
+            <span><span class="sw n"></span>ニフティ不動産</span>
+          </div>
+
+          <label class="field" style="margin-top:16px">間取り</label>
+          <div class="chips" id="roomChips" role="group" aria-label="間取り"></div>
+
+          <div class="headline" id="headline"></div>
+
+          <div class="bars" id="bars" aria-label="全間取りの相場一覧"></div>
+        </div>
+      </section>
+
+      <section id="investSection">
+        <h2><span class="step">2</span>投資チェック</h2>
+        <p class="sub">物件価格と家賃を入れると表面利回りを計算します。「相場との差」は上で選択中のソースで計算します。下の物件一覧をタップすると自動で入ります。</p>
+        <div class="card" id="investCard">
+          <div class="grid2">
+            <div>
+              <label class="field" for="price">物件価格</label>
+              <div class="input-wrap">
+                <input type="number" id="price" inputmode="decimal" min="0" step="1" placeholder="例：280" />
+                <span class="unit">万円</span>
+              </div>
+            </div>
+            <div>
+              <label class="field" for="rent">月額家賃</label>
+              <div class="input-wrap">
+                <input type="number" id="rent" inputmode="decimal" min="0" step="0.01" placeholder="例：3.0" />
+                <span class="unit">万円</span>
+              </div>
+            </div>
+          </div>
+          <div id="investOut"></div>
+        </div>
+      </section>
+
+      <section>
+        <h2><span class="step">3</span>クリフ紹介物件</h2>
+        <p class="sub">タップすると地点・価格・家賃が投資チェックに自動入力されます。家賃は月額賃料のみ（管理費・共益費等は含みません）。</p>
+        <div class="props" id="props"></div>
+      </section>
+
+      <div class="notice">
+        <b>データについて：</b>LIFULL HOME'S＝駅徒歩10分以内の平均賃料を軸にした推計値（2026-11-21取得）。ニフティ不動産＝掲載中の募集物件の平均値（2026年11月時点の掲載データ中心）。どちらも新築・築浅を含む平均のため、築古の投資物件の実際の家賃は相場より低めに出ます。募集家賃ベースの参考値です。「−」はその地点・間取りの相場データがないことを示します。
+        <p class="src">出典：LIFULL HOME'S 家賃相場（各駅・エリアページ）／ ニフティ不動産 家賃相場 ／ 物件情報：クリフ紹介物件（メルマガ記載値）</p>
+      </div>
+    </main>
+
+    <script>
+      // ===== 収集済みデータ（万円/月、2026-11-21取得）=====
+      // L = LIFULL HOME'S（駅徒歩10分以内の平均賃料ベースの推計値）
+      // N = ニフティ不動産（掲載中の募集物件の平均値）
+      // 間取りの並び: 1R / 1K / 1DK / 1LDK / 2K / 2DK / 2LDK / 3LDK、null = データなし、ソース自体がない場合は null
+      var ROOMS = ["1R", "1K", "1DK", "1LDK", "2K", "2DK", "2LDK", "3LDK"];
+      var SRC_NAME = { L: "LIFULL HOME'S", N: "ニフティ不動産" };
+      var SRC_PER = {
+        L: "月額 ・ 駅徒歩10分以内の平均賃料を軸にした推計値",
+        N: "月額 ・ 掲載中の募集物件の平均値"
+      };
+      var STATIONS = [
+        { id: "kashii",      name: "香椎駅",         pref: "福岡県", city: "福岡市東区",     line: "JR鹿児島本線",
+          L: [6.89, 5.63, 6.61, 8.02, null, null, 9.54, null],
+          N: [4.96, 4.92, 6.24, 7.74, 6.03, 6.07, 12.02, 14.90] },
+        { id: "kyusandai",   name: "九産大前駅",     pref: "福岡県", city: "福岡市東区",     line: "JR鹿児島本線",
+          L: [4.51, 4.53, null, 6.74, null, null, null, 11.01],
+          N: [3.87, 3.99, 4.68, 7.34, 4.97, 5.30, 8.36, null] },
+        { id: "chihaya",     name: "千早駅",         pref: "福岡県", city: "福岡市東区",     line: "JR鹿児島本線",
+          L: [null, 5.84, null, 7.92, 5.82, null, 12.56, 15.85],
+          N: [5.09, 4.98, 6.05, 7.55, 5.84, 5.85, 10.83, null] },
+        { id: "hakata",      name: "博多駅",         pref: "福岡県", city: "福岡市博多区",   line: "JR・地下鉄",
+          L: [8.66, 7.32, 8.33, 11.16, 7.50, 13.86, 19.32, 22.84],
+          N: [7.76, 6.79, 7.62, 9.99, 6.84, 8.48, 14.62, null] },
+        { id: "ohashi",      name: "大橋駅",         pref: "福岡県", city: "福岡市南区",     line: "西鉄天神大牟田線",
+          L: [6.08, 6.30, 7.50, 8.60, null, null, 15.08, null],
+          N: [5.31, 5.28, 6.07, 8.58, 6.35, 5.94, 11.98, null] },
+        { id: "takamiya",    name: "高宮駅",         pref: "福岡県", city: "福岡市南区",     line: "西鉄天神大牟田線",
+          L: [6.27, 5.89, 9.31, 9.61, 6.67, null, 14.18, 16.21],
+          N: [5.79, 5.72, 6.81, 8.94, 7.11, 6.96, 13.76, 14.17] },
+        { id: "tenjin",      name: "天神駅",         pref: "福岡県", city: "福岡市中央区",   line: "地下鉄空港線",
+          L: [7.77, 7.85, 7.36, 10.94, 8.77, null, 18.70, null],
+          N: null },
+        { id: "akasaka",     name: "赤坂駅",         pref: "福岡県", city: "福岡市中央区",   line: "地下鉄空港線",
+          L: null,
+          N: [6.92, 6.90, 7.62, 12.36, 7.61, 11.17, 21.49, 27.16] },
+        { id: "yakuin",      name: "薬院駅",         pref: "福岡県", city: "福岡市中央区",   line: "西鉄・地下鉄七隈線",
+          L: [7.35, 7.53, 6.89, 11.26, 8.68, 8.92, 19.83, 20.40],
+          N: [6.75, 6.71, 7.09, 11.50, 7.62, 8.24, 18.68, 20.01] },
+        { id: "meinohama",   name: "姪浜駅",         pref: "福岡県", city: "福岡市西区",     line: "地下鉄空港線・JR筑肥線",
+          L: [8.66, 5.71, 6.86, 8.65, null, null, 12.21, 17.23],
+          N: [4.94, 5.20, 5.49, 7.79, 7.75, 6.61, 11.53, 16.05] },
+        { id: "kyudai",      name: "九大学研都市駅", pref: "福岡県", city: "福岡市西区",     line: "JR筑肥線",
+          L: [null, 5.72, null, 9.50, null, null, 10.73, 13.78],
+          N: [4.89, 5.97, 5.52, 6.93, 6.37, 5.74, 8.92, 11.04] },
+        { id: "muromi",      name: "室見駅",         pref: "福岡県", city: "福岡市早良区",   line: "地下鉄空港線",
+          L: [null, 5.45, null, 8.43, null, null, 15.52, 17.37],
+          N: [5.74, 5.02, 5.43, 8.01, 7.03, 6.93, 12.85, null] },
+        { id: "fujisaki",    name: "藤崎駅",         pref: "福岡県", city: "福岡市早良区",   line: "地下鉄空港線",
+          L: [5.12, 5.74, 7.28, 9.74, null, null, 17.40, 21.80],
+          N: [6.36, 5.43, 5.40, 9.70, 6.52, 6.71, 16.46, null] },
+        { id: "nishijin",    name: "西新駅",         pref: "福岡県", city: "福岡市早良区",   line: "地下鉄空港線",
+          L: [7.74, 6.02, 7.52, 10.92, 7.91, 7.28, 19.89, 25.53],
+          N: [6.21, 5.47, 5.81, 10.55, 7.23, 6.99, 18.43, 21.67] },
+        { id: "nishikokura", name: "西小倉駅",       pref: "福岡県", city: "北九州市小倉北区", line: "JR鹿児島本線",
+          L: [5.11, 4.81, null, 8.38, null, null, 12.14, null],
+          N: [3.77, 4.36, 4.58, 6.21, 4.67, 4.66, 8.95, null] },
+        { id: "kokura",      name: "小倉駅",         pref: "福岡県", city: "北九州市小倉北区", line: "JR・新幹線",
+          L: [4.79, 4.34, 5.89, 7.81, null, null, null, null],
+          N: null },
+        { id: "kurosaki",    name: "黒崎駅",         pref: "福岡県", city: "北九州市八幡西区", line: "JR鹿児島本線",
+          L: [5.01, 5.01, 5.53, 7.20, null, null, null, null],
+          N: [3.58, 3.92, 4.17, 5.81, null, null, null, null] },
+        { id: "orio",        name: "折尾駅",         pref: "福岡県", city: "北九州市八幡西区", line: "JR鹿児島本線・筑豊本線",
+          L: [3.94, 3.92, 5.29, 5.84, null, null, 11.20, null],
+          N: null },
+        { id: "kurume",      name: "西鉄久留米駅",   pref: "福岡県", city: "久留米市",       line: "西鉄天神大牟田線",
+          L: [4.53, 4.42, 6.10, 6.92, 4.83, null, 8.59, 12.08],
+          N: [3.59, 3.65, 4.54, 5.77, 4.35, null, null, 8.78] },
+        { id: "kasugabaru",  name: "春日原駅",       pref: "福岡県", city: "春日市",         line: "西鉄天神大牟田線",
+          L: [6.56, 5.94, null, 7.67, null, null, 11.92, 15.84],
+          N: [4.64, 4.80, 5.60, 7.72, 5.43, 5.78, 9.11, 11.46] },
+        { id: "kumamoto",    name: "熊本市中央区",   pref: "熊本県", city: "熊本市中央区",   line: "区単位の参考値",
+          L: [5.17, 4.94, 5.14, 6.59, 5.08, 5.58, 10.48, 12.76],
+          N: null },
+        { id: "kyobashi",    name: "京橋駅",         pref: "大阪府", city: "大阪市",         line: "JR大阪環状線ほか",
+          L: [6.81, 7.21, 7.35, 11.06, null, 8.02, 15.04, 15.21],
+          N: [5.02, 6.64, 7.06, 10.76, 6.20, 7.32, 16.16, null] },
+        { id: "tsuruma",     name: "鶴間駅",         pref: "神奈川県", city: "大和市",       line: "小田急江ノ島線",
+          L: [6.23, 6.58, null, 10.34, 5.90, null, null, 13.80],
+          N: [4.39, 5.75, 5.48, 10.34, 5.14, 6.52, 11.63, null] },
+        { id: "yamato",      name: "大和駅",         pref: "神奈川県", city: "大和市",       line: "小田急江ノ島線・相鉄本線",
+          L: [6.51, 7.26, 8.25, 10.26, null, null, 15.37, 17.80],
+          N: [4.90, 6.50, 6.27, 9.97, 5.70, null, null, null] }
+      ];
+
+      // ===== クリフ紹介物件（価格・家賃はメルマガ記載値、万円）=====
+      var PROPS = [
+        { name: "メゾン・ド・香椎参道 408号室",        station: "kashii",      price: 280,  rent: 3.00,  note: "賃貸中（賃料のみ、管理費等は別）" },
+        { name: "ダイナコートグランドエスタディオ",    station: "kyusandai",   price: 340,  rent: 3.30,  note: "賃貸中" },
+        { name: "ロイヤルコート大橋南 401号室",        station: "ohashi",      price: 450,  rent: 4.00,  note: "賃貸中" },
+        { name: "ピュアドームベイス博多 801号室",      station: "hakata",      price: 750,  rent: 4.30,  note: "賃貸中" },
+        { name: "ビブレ西小倉B館 4階",                 station: "nishikokura", price: 240,  rent: 3.20,  note: "賃貸中・1R" },
+        { name: "ダイナコート姪浜 3階",                station: "meinohama",   price: 280,  rent: 3.30,  note: "空室・未内装のため想定賃料", warn: true },
+        { name: "ロマネスク博多駅前 13階",             station: "hakata",      price: 690,  rent: 4.50,  note: "賃貸中・告知事項あり", warn: true },
+        { name: "ロマネスク東町 9階",                  station: "kurume",      price: 330,  rent: 3.70,  note: "賃貸中" },
+        { name: "ルネスロワール博多駅南 11階",         station: "hakata",      price: 790,  rent: 5.00,  note: "賃貸中" },
+        { name: "皇后崎スカイマンション 4階",          station: "kurosaki",    price: 170,  rent: 3.20,  note: "賃貸中" },
+        { name: "シティパレ春日セントレ 5階",          station: "kasugabaru",  price: 2100, rent: 11.10, note: "賃貸中・3SLDK" },
+        { name: "ラ・レジダンス・ド・パルム 8階",      station: "kumamoto",    price: 220,  rent: 3.62,  note: "賃貸中" },
+        { name: "メゾン・ド・プレサージュ 5階",        station: "kurume",      price: 220,  rent: 3.00,  note: "賃貸中" },
+        { name: "ラ・レジダンス・ド・京橋 7階",        station: "kyobashi",    price: 790,  rent: 5.275, note: "賃貸中" },
+        { name: "鷹の巣センチュリー21 2階",            station: "kurosaki",    price: 250,  rent: 3.30,  note: "賃貸中・1DK" },
+        { name: "プチメゾン室見 9階",                  station: "muromi",      price: 350,  rent: 3.00,  note: "賃貸中" },
+        { name: "ライオンズプラザ鶴間 3階",            station: "tsuruma",     price: 490,  rent: 4.30,  note: "空室のため想定賃料", warn: true }
+      ];
+
+      var state = { station: "hakata", room: 1, source: "both" }; // 既定: 博多駅・1K・両方で比較
+      var byId = {};
+      STATIONS.forEach(function (s) { byId[s.id] = s; });
+
+      var selStation = document.getElementById("station");
+      var elMeta = document.getElementById("stationMeta");
+      var elSourceNote = document.getElementById("sourceNote");
+      var elSeg = document.getElementById("sourceSeg");
+      var elLegend = document.getElementById("legend");
+      var elChips = document.getElementById("roomChips");
+      var elHeadline = document.getElementById("headline");
+      var elBars = document.getElementById("bars");
+      var elPrice = document.getElementById("price");
+      var elRent = document.getElementById("rent");
+      var elInvestOut = document.getElementById("investOut");
+      var elProps = document.getElementById("props");
+
+      function fmt(v) { return v.toFixed(2).replace(/\.?0+$/, "") || "0"; }
+      function fmtRent(v) { return String(v); }
+      function hasSrc(st, src) { return st[src] !== null && st[src] !== undefined; }
+      function val(st, src, room) { return hasSrc(st, src) ? st[src][room] : null; }
+      // 選択中ソースがその地点にない場合は、ある方へ寄せる
+      function effectiveSource(st) {
+        if (state.source === "both") return (hasSrc(st, "L") && hasSrc(st, "N")) ? "both" : (hasSrc(st, "L") ? "L" : "N");
+        return hasSrc(st, state.source) ? state.source : (state.source === "L" ? "N" : "L");
+      }
+
+      // ---- 地点プルダウン（都道府県・市でグループ）----
+      (function buildSelect() {
+        var groups = {}, order = [];
+        STATIONS.forEach(function (s) {
+          var key = s.pref + " " + s.city;
+          if (!groups[key]) { groups[key] = []; order.push(key); }
+          groups[key].push(s);
+        });
+        order.forEach(function (key) {
+          var og = document.createElement("optgroup");
+          og.label = key;
+          groups[key].forEach(function (s) {
+            var o = document.createElement("option");
+            o.value = s.id; o.textContent = s.name;
+            og.appendChild(o);
+          });
+          selStation.appendChild(og);
+        });
+        selStation.value = state.station;
+      })();
+
+      function renderSourceSeg(st) {
+        var btns = elSeg.querySelectorAll("button");
+        btns.forEach(function (b) {
+          var src = b.getAttribute("data-src");
+          var avail = src === "both" ? (hasSrc(st, "L") && hasSrc(st, "N")) : hasSrc(st, src);
+          b.disabled = !avail;
+          b.setAttribute("aria-pressed", state.source === src ? "true" : "false");
+        });
+        elLegend.hidden = effectiveSource(st) !== "both";
+      }
+
+      function renderMarket() {
+        var st = byId[state.station];
+        var src = effectiveSource(st);
+        elMeta.textContent = st.pref + " " + st.city + "／" + st.line;
+
+        // 片方のソースしかない地点の注記
+        if (!hasSrc(st, "L")) elSourceNote.textContent = "この地点はニフティ不動産のデータのみです（LIFULL HOME'Sのデータなし）。";
+        else if (!hasSrc(st, "N")) elSourceNote.textContent = "この地点はLIFULL HOME'Sのデータのみです（ニフティ不動産のデータなし）。";
+        else elSourceNote.textContent = "";
+
+        renderSourceSeg(st);
+
+        // 間取りチップ（データなし判定は表示中のソース基準）
+        elChips.innerHTML = "";
+        ROOMS.forEach(function (r, i) {
+          var noData;
+          if (src === "both") noData = val(st, "L", i) === null && val(st, "N", i) === null;
+          else noData = val(st, src, i) === null;
+          var b = document.createElement("button");
+          b.type = "button"; b.className = "chip";
+          b.setAttribute("aria-pressed", i === state.room ? "true" : "false");
+          b.innerHTML = r + (noData ? ' <span class="nodata">データなし</span>' : "");
+          b.addEventListener("click", function () { state.room = i; renderMarket(); renderInvest(); });
+          elChips.appendChild(b);
+        });
+
+        // 大きく表示
+        elHeadline.className = "headline" + (src === "N" ? " nsrc" : "");
+        if (src === "both") {
+          var cell = function (s2) {
+            var v = val(st, s2, state.room);
+            var inner = v === null
+              ? '<div class="nodata-msg">−（データなし）</div>'
+              : '<div class="price num">' + fmt(v) + '<small> 万円</small></div>';
+            return '<div class="cell ' + s2.toLowerCase() + '"><div class="src-name">' + SRC_NAME[s2] + "</div>" + inner + "</div>";
+          };
+          elHeadline.innerHTML =
+            '<div class="where">' + st.name + " ・ " + ROOMS[state.room] + " の家賃相場" + "</div>" +
+            '<div class="duo" style="margin-top:10px">' + cell("L") + cell("N") + "</div>" +
+            '<div class="per" style="margin-top:10px">月額 ・ LIFULL HOME\'S＝推計値／ニフティ不動産＝募集物件の平均</div>';
+        } else {
+          var v = val(st, src, state.room);
+          if (v === null) {
+            elHeadline.innerHTML =
+              '<div class="where">' + st.name + " ・ " + ROOMS[state.room] + "（" + SRC_NAME[src] + '）</div>' +
+              '<div class="nodata-msg">−（データなし）</div>' +
+              '<div class="per">この間取りの相場は収集データにありません</div>';
+          } else {
+            elHeadline.innerHTML =
+              '<div class="where">' + st.name + " ・ " + ROOMS[state.room] + " の家賃相場（" + SRC_NAME[src] + '）</div>' +
+              '<div class="price num">' + fmt(v) + '<small> 万円</small></div>' +
+              '<div class="per">' + SRC_PER[src] + "</div>";
+          }
+        }
+
+        renderBars(st, src);
+      }
+
+      function renderBars(st, src) {
+        elBars.innerHTML = "";
+        if (src === "both") {
+          var max = 0;
+          ["L", "N"].forEach(function (s2) {
+            ROOMS.forEach(function (r, i) { var x = val(st, s2, i); if (x !== null && x > max) max = x; });
+          });
+          ROOMS.forEach(function (r, i) {
+            var g = document.createElement("div");
+            g.className = "bar-group" + (i === state.room ? " active" : "");
+            var html = '<div class="rt">' + r + "</div>";
+            [["L", "LIFULL"], ["N", "ニフティ"]].forEach(function (pair) {
+              var x = val(st, pair[0], i);
+              if (x === null) {
+                html += '<div class="bar-line ' + pair[0].toLowerCase() + ' nodata"><span class="src-tag">' + pair[1] + '</span><span class="track"></span><span class="val">−（データなし）</span></div>';
+              } else {
+                var w = Math.max(2, (x / max) * 100);
+                html += '<div class="bar-line ' + pair[0].toLowerCase() + '"><span class="src-tag">' + pair[1] + '</span>' +
+                  '<span class="track"><span class="fill" style="width:' + w + '%"></span></span>' +
+                  '<span class="val num">' + fmt(x) + ' <small>万円</small></span></div>';
+              }
+            });
+            g.innerHTML = html;
+            g.setAttribute("role", "button");
+            g.setAttribute("tabindex", "0");
+            g.setAttribute("aria-label", r + "の相場を選択");
+            g.addEventListener("click", function () { state.room = i; renderMarket(); renderInvest(); });
+            g.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); state.room = i; renderMarket(); renderInvest(); } });
+            elBars.appendChild(g);
+          });
+          return;
+        }
+        // 単一ソース
+        var max1 = 0;
+        ROOMS.forEach(function (r, i) { var x = val(st, src, i); if (x !== null && x > max1) max1 = x; });
+        ROOMS.forEach(function (r, i) {
+          var x = val(st, src, i);
+          var row = document.createElement("div");
+          row.className = "bar-row" + (src === "N" ? " nsrc" : "") + (i === state.room ? " active" : "") + (x === null ? " nodata" : "");
+          if (x === null) {
+            row.innerHTML = '<span class="rt">' + r + '</span><span class="track"></span><span class="val">−（データなし）</span>';
+          } else {
+            var w = Math.max(2, (x / max1) * 100);
+            row.innerHTML = '<span class="rt">' + r + '</span>' +
+              '<span class="track"><span class="fill" style="display:block;width:' + w + '%"></span></span>' +
+              '<span class="val num">' + fmt(x) + ' <small>万円</small></span>';
+          }
+          row.style.cursor = "pointer";
+          row.setAttribute("role", "button");
+          row.setAttribute("tabindex", "0");
+          row.setAttribute("aria-label", r + "の相場を選択");
+          row.addEventListener("click", function () { state.room = i; renderMarket(); renderInvest(); });
+          row.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); state.room = i; renderMarket(); renderInvest(); } });
+          elBars.appendChild(row);
+        });
+      }
+
+      function diffRow(st, src, rent) {
+        var mkt = val(st, src, state.room);
+        if (mkt === null) {
+          return '<p class="result-note">' + st.name + "・" + ROOMS[state.room] + " の相場データが" + SRC_NAME[src] + "にないため、相場との差は表示できません。</p>";
+        }
+        var diff = (rent / mkt - 1) * 100;
+        var cls = diff >= 0 ? "up" : "down";
+        var sign = diff >= 0 ? "+" : "−";
+        return '<div class="result"><span class="k">相場との差（' + SRC_NAME[src] + "／" + st.name + "・" + ROOMS[state.room] + " 相場 " + fmt(mkt) + '万円）</span>' +
+          '<span class="v num ' + cls + '">' + sign + Math.abs(diff).toFixed(1) + '<small> %</small></span></div>';
+      }
+
+      function renderInvest() {
+        var price = parseFloat(elPrice.value);
+        var rent = parseFloat(elRent.value);
+        if (!(price > 0) || !(rent >= 0) || elRent.value === "") {
+          elInvestOut.innerHTML = '<p class="empty-msg">価格と家賃を入力すると、表面利回りを表示します。</p>';
+          return;
+        }
+        var y = (rent * 12 / price) * 100;
+        var html = '<div class="results">' +
+          '<div class="result"><span class="k">表面利回り（年）</span><span class="v num">' + y.toFixed(2) + '<small> %</small></span></div>';
+        var st = byId[state.station];
+        var src = effectiveSource(st);
+        if (rent > 0) {
+          if (src === "both") {
+            html += diffRow(st, "L", rent) + diffRow(st, "N", rent);
+          } else {
+            html += diffRow(st, src, rent);
+          }
+          html += '<p class="result-note">相場には新築・築浅が含まれるため、築古物件では家賃が相場を下回るのが一般的です。「相場との差」は物件の築年数や条件の違いも含んだ数字として見てください。</p>';
+        }
+        html += "</div>";
+        elInvestOut.innerHTML = html;
+      }
+
+      // ---- 物件一覧 ----
+      (function buildProps() {
+        PROPS.forEach(function (p) {
+          var st = byId[p.station];
+          var y = (p.rent * 12 / p.price) * 100;
+          var b = document.createElement("button");
+          b.type = "button"; b.className = "prop";
+          b.innerHTML =
+            '<span class="name">' + p.name + '</span>' +
+            '<span class="meta"><span>地点 <b>' + st.name + '</b></span>' +
+            '<span>価格 <b class="num">' + p.price.toLocaleString("ja-JP") + '万円</b></span>' +
+            '<span>家賃 <b class="num">' + fmtRent(p.rent) + '万円/月</b></span>' +
+            '<span>表面利回り <b class="num">' + y.toFixed(2) + '%</b></span></span>' +
+            '<span class="note"><span class="tag' + (p.warn ? " warn" : "") + '">' + p.note + "</span></span>";
+          b.addEventListener("click", function () {
+            state.station = p.station;
+            selStation.value = p.station;
+            elPrice.value = p.price;
+            elRent.value = p.rent;
+            renderMarket(); renderInvest();
+            var card = document.getElementById("investCard");
+            card.classList.remove("filled-flash");
+            void card.offsetWidth;
+            card.classList.add("filled-flash");
+            document.getElementById("investSection").scrollIntoView({ behavior: "smooth", block: "start" });
+          });
+          elProps.appendChild(b);
+        });
+      })();
+
+      elSeg.querySelectorAll("button").forEach(function (b) {
+        b.addEventListener("click", function () {
+          if (b.disabled) return;
+          state.source = b.getAttribute("data-src");
+          renderMarket(); renderInvest();
+        });
+      });
+      selStation.addEventListener("change", function () { state.station = selStation.value; renderMarket(); renderInvest(); });
+      elPrice.addEventListener("input", renderInvest);
+      elRent.addEventListener("input", renderInvest);
+
+      renderMarket();
+      renderInvest();
+    </script>
+  </body>
+</html>
